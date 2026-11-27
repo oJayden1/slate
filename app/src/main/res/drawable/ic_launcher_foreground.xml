@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Faceted slate-gray gamepad body (centered in 66x66 safe zone: x 21..87, y 21..87) -->
+    <path
+        android:fillColor="#4A585A"
+        android:pathData="M28,39 L37,33 L46,33 L49,36 L59,36 L62,33 L71,33 L80,39 L86,62 L86,65 L77,74 L73,74 L65,66 L43,66 L35,74 L31,74 L22,65 L22,62 Z" />
+
+    <!-- Subtle top bevel highlight -->
+    <path
+        android:fillColor="#627375"
+        android:pathData="M28,39 L37,33 L46,33 L49,36 L59,36 L62,33 L71,33 L80,39 L79,40.5 L70.5,34.5 L62.5,34.5 L59.5,37.5 L48.5,37.5 L45.5,34.5 L37.5,34.5 L29,40.5 Z" />
+
+    <!-- Dark slate accent notches & grip stripes -->
+    <path
+        android:fillColor="#2A3436"
+        android:pathData="M26.8,44 L34.5,44.4 L26.2,45.8 Z" />
+    <path
+        android:fillColor="#2A3436"
+        android:pathData="M22.8,59 L37,60.3 L22.4,61.2 Z" />
+    <path
+        android:fillColor="#2A3436"
+        android:pathData="M25.5,68.5 L40.5,68.5 L39,70 L27,70 Z" />
+    <path
+        android:fillColor="#2A3436"
+        android:pathData="M84.5,56 L71,57.5 L85.1,58 Z" />
+    <path
+        android:fillColor="#2A3436"
+        android:pathData="M64.5,65.5 L84.8,65.5 L83.8,66.8 L65.8,66.8 Z" />
+    <path
+        android:fillColor="#2A3436"
+        android:pathData="M67.5,68.5 L82.5,68.5 L81,70 L69,70 Z" />
+
+    <!-- Bright mint-cyan rounded D-pad cross (centered at 38, 51) -->
+    <path
+        android:fillColor="#9AD8D4"
+        android:pathData="M37.2,43.5 L38.8,43.5 Q40,43.5 40,44.7 L40,49 L44.3,49 Q45.5,49 45.5,50.2 L45.5,51.8 Q45.5,53 44.3,53 L40,53 L40,57.3 Q40,58.5 38.8,58.5 L37.2,58.5 Q36,58.5 36,57.3 L36,53 L31.7,53 Q30.5,53 30.5,51.8 L30.5,50.2 Q30.5,49 31.7,49 L36,49 L36,44.7 Q36,43.5 37.2,43.5 Z" />
+
+    <!-- Two diagonally offset circular action buttons -->
+    <path
+        android:fillColor="#9AD8D4"
+        android:pathData="M61.3,53.5 A3.2,3.2 0 1,0 67.7,53.5 A3.2,3.2 0 1,0 61.3,53.5 Z" />
+    <path
+        android:fillColor="#9AD8D4"
+        android:pathData="M68.8,47.5 A3.2,3.2 0 1,0 75.2,47.5 A3.2,3.2 0 1,0 68.8,47.5 Z" />
+
+</vector>

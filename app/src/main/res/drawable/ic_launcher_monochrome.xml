@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Single-color silhouette with D-pad and action buttons cut out via evenOdd -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M28,39 L37,33 L46,33 L49,36 L59,36 L62,33 L71,33 L80,39 L86,62 L86,65 L77,74 L73,74 L65,66 L43,66 L35,74 L31,74 L22,65 L22,62 Z M37.2,43.5 L38.8,43.5 Q40,43.5 40,44.7 L40,49 L44.3,49 Q45.5,49 45.5,50.2 L45.5,51.8 Q45.5,53 44.3,53 L40,53 L40,57.3 Q40,58.5 38.8,58.5 L37.2,58.5 Q36,58.5 36,57.3 L36,53 L31.7,53 Q30.5,53 30.5,51.8 L30.5,50.2 Q30.5,49 31.7,49 L36,49 L36,44.7 Q36,43.5 37.2,43.5 Z M61.3,53.5 A3.2,3.2 0 1,0 67.7,53.5 A3.2,3.2 0 1,0 61.3,53.5 Z M68.8,47.5 A3.2,3.2 0 1,0 75.2,47.5 A3.2,3.2 0 1,0 68.8,47.5 Z" />
+
+</vector>
