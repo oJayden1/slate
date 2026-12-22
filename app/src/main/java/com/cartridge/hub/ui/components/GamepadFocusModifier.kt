@@ -108,7 +108,7 @@ private class GamepadFocusRingNode(
 
         val scaleFactor = 1f + 0.03f * progress
         scale(scaleX = scaleFactor, scaleY = scaleFactor) {
-            drawContent()
+            this@draw.drawContent()
             val outline = shape.createOutline(size, layoutDirection, this)
             drawOutline(
                 outline = outline,
