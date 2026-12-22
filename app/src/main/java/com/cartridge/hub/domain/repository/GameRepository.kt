@@ -1,6 +1,7 @@
 package com.cartridge.hub.domain.repository
 
 import com.cartridge.hub.domain.model.Game
+import com.cartridge.hub.domain.model.PlaytimeStatsUpdate
 import kotlinx.coroutines.flow.Flow
 
 interface GameRepository {
@@ -18,4 +19,5 @@ interface GameRepository {
     suspend fun updateCustomTitle(packageName: String, customTitle: String?)
     suspend fun updateCustomCoverPath(packageName: String, customCoverPath: String?)
     suspend fun updatePlaytimeStats(packageName: String, totalPlaytimeMs: Long, lastPlayedAt: Long?)
+    suspend fun updatePlaytimeStatsBatch(updates: List<PlaytimeStatsUpdate>)
 }

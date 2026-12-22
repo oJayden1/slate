@@ -233,7 +233,7 @@ fun LibraryScreen(
                                 )
                             },
                             label = { Text("Favorites") },
-                            modifier = Modifier.gamepadFocusRing(RoundedCornerShape(8.dp))
+                            modifier = Modifier.gamepadFocusRing(ChipShape)
                         )
                     }
                     items(
@@ -245,7 +245,7 @@ fun LibraryScreen(
                             selected = uiState.selectedCollectionId == collection.id,
                             onClick = { viewModel.onSelectCollection(collection.id) },
                             label = { Text(collection.name) },
-                            modifier = Modifier.gamepadFocusRing(RoundedCornerShape(8.dp))
+                            modifier = Modifier.gamepadFocusRing(ChipShape)
                         )
                     }
                     item(contentType = "new_tag_chip") {
@@ -259,7 +259,7 @@ fun LibraryScreen(
                                 )
                             },
                             label = { Text("New Tag") },
-                            modifier = Modifier.gamepadFocusRing(RoundedCornerShape(8.dp))
+                            modifier = Modifier.gamepadFocusRing(ChipShape)
                         )
                     }
                 }
@@ -297,7 +297,6 @@ fun LibraryScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .hazeSourceIfAvailable()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
@@ -506,6 +505,10 @@ private fun hasEffectiveProfile(
     return autoDnd || volume != null || brightness != null
 }
 
+private val ChipShape = RoundedCornerShape(8.dp)
+private val RecentCardShape = RoundedCornerShape(18.dp)
+private val RecentIconShape = RoundedCornerShape(12.dp)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecentGameCard(
@@ -514,16 +517,15 @@ private fun RecentGameCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(18.dp)
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
-        shape = shape,
+        shape = RecentCardShape,
         modifier = Modifier
             .width(176.dp)
-            .gamepadFocusRing(shape)
-            .clip(shape)
+            .gamepadFocusRing(RecentCardShape)
+            .clip(RecentCardShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -538,7 +540,8 @@ private fun RecentGameCard(
                     iconPath = game.customCoverPath ?: game.iconPath,
                     contentDescription = game.displayTitle,
                     modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RecentIconShape,
+                    maxDecodePx = 192
                 )
                 if (hasActiveProfile) {
                     Surface(
@@ -638,7 +641,8 @@ private fun GameGridTile(
                         modifier = Modifier
                             .size(56.dp)
                             .padding(bottom = 8.dp),
-                        shape = PosterIconShape
+                        shape = PosterIconShape,
+                        maxDecodePx = 192
                     )
                 }
             }
@@ -720,7 +724,7 @@ private fun GameGridTile(
                     iconPath = game.customCoverPath ?: game.iconPath,
                     contentDescription = game.displayTitle,
                     modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = shape
                 )
 
                 if (game.isFavorite) {

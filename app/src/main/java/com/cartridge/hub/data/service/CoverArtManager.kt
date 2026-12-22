@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import com.cartridge.hub.domain.repository.GameRepository
+import com.cartridge.hub.ui.components.AppBitmapCache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,6 +49,7 @@ class CoverArtManager @Inject constructor(
                 decoded.recycle()
             }
             scaled.recycle()
+            AppBitmapCache.invalidatePath(coverFile.absolutePath)
             gameRepository.updateCustomCoverPath(packageName, coverFile.absolutePath)
             coverFile.absolutePath
         } catch (_: Exception) {
@@ -65,6 +67,7 @@ class CoverArtManager @Inject constructor(
         if (coverFile.exists()) {
             coverFile.delete()
         }
+        AppBitmapCache.invalidatePath(coverFile.absolutePath)
     }
 
     private fun calculateInSampleSize(width: Int, height: Int, maxDim: Int): Int {

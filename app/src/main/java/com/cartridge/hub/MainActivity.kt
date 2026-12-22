@@ -12,7 +12,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.cartridge.hub.data.local.PreferencesManager
 import com.cartridge.hub.data.local.ThemeMode
-import com.cartridge.hub.data.service.GameDiscoveryManager
 import com.cartridge.hub.domain.service.ProfileOrchestrator
 import com.cartridge.hub.ui.navigation.CartridgeApp
 import com.cartridge.hub.ui.theme.CartridgeTheme
@@ -26,9 +25,6 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var profileOrchestrator: ProfileOrchestrator
-
-    @Inject
-    lateinit var gameDiscoveryManager: GameDiscoveryManager
 
     @Inject
     lateinit var preferencesManager: PreferencesManager
@@ -72,7 +68,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         lifecycleScope.launch {
             profileOrchestrator.restoreIfNeeded()
-            gameDiscoveryManager.syncInstalledApps()
         }
     }
 }

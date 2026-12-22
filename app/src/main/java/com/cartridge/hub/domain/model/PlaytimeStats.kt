@@ -18,3 +18,10 @@ data class PlaytimeSummary(
     val perGameWeeklyPlaytimeMs: Map<String, Long> = emptyMap(),
     val perGameLastPlayed: Map<String, Long> = emptyMap()
 )
+
+data class PlaytimeStatsUpdate(
+    val packageName: String,
+    val totalPlaytimeMs: Long,
+    val lastPlayedAt: Long?
+)
+

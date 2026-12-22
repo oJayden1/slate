@@ -469,6 +469,9 @@ fun SevenDayBarChartCard(
     }
 }
 
+private val PlaytimeRowShape = RoundedCornerShape(14.dp)
+private val PlaytimeIconShape = RoundedCornerShape(12.dp)
+
 @Composable
 private fun GamePlaytimeRow(
     game: Game,
@@ -478,7 +481,7 @@ private fun GamePlaytimeRow(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = PlaytimeRowShape,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -491,7 +494,8 @@ private fun GamePlaytimeRow(
                 iconPath = game.customCoverPath ?: game.iconPath,
                 contentDescription = game.displayTitle,
                 modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(12.dp)
+                shape = PlaytimeIconShape,
+                maxDecodePx = 192
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

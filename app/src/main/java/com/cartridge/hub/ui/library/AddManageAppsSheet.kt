@@ -36,6 +36,9 @@ import com.cartridge.hub.ui.components.AppIconImage
 import com.cartridge.hub.ui.components.FrostedBottomSheet
 import com.cartridge.hub.ui.components.gamepadFocusRing
 
+private val AppRowShape = RoundedCornerShape(12.dp)
+private val SearchFieldShape = RoundedCornerShape(14.dp)
+
 @Composable
 fun AddManageAppsSheet(
     allApps: List<Game>,
@@ -86,7 +89,7 @@ fun AddManageAppsSheet(
                 placeholder = { Text("Search installed apps...") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = SearchFieldShape,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -112,7 +115,7 @@ fun AddManageAppsSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .gamepadFocusRing(RoundedCornerShape(12.dp))
+                            .gamepadFocusRing(AppRowShape)
                             .padding(vertical = 6.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -120,7 +123,8 @@ fun AddManageAppsSheet(
                             iconPath = app.iconPath,
                             contentDescription = app.displayTitle,
                             modifier = Modifier.size(44.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = AppRowShape,
+                            maxDecodePx = 192
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {

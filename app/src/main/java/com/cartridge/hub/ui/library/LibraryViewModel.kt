@@ -30,10 +30,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -55,8 +57,7 @@ data class LibraryUiState(
     val hasUsageStatsPermission: Boolean = true,
     val hasDndPermission: Boolean = true,
     val hasWriteSettingsPermission: Boolean = false,
-    val maxMediaVolume: Int = 15,
-    val isSyncing: Boolean = false
+    val maxMediaVolume: Int = 15
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -75,21 +76,32 @@ class LibraryViewModel @Inject constructor(
     private val filterAndSortGames: FilterAndSortGamesUseCase
 ) : ViewModel() {
 
+    private data class PermissionSnapshot(
+        val hasUsageStatsPermission: Boolean,
+        val hasDndPermission: Boolean,
+        val hasWriteSettingsPermission: Boolean,
+        val maxMediaVolume: Int
+    )
+
     private val searchQuery = MutableStateFlow("")
     private val favoritesOnly = MutableStateFlow(false)
     private val selectedCollectionId = MutableStateFlow<Long?>(null)
     private val sortOrder = MutableStateFlow(GameSortOrder.RECENTLY_PLAYED)
-    private val isSyncing = MutableStateFlow(false)
-    private val permissionTick = MutableStateFlow(0)
+    private val permissionSnapshot = MutableStateFlow(readPermissions())
 
     private val selectedCollectionPackages = selectedCollectionId.flatMapLatest { collectionId ->
         if (collectionId == null) {
             flowOf<Set<String>?>(null)
         } else {
             collectionRepository.observePackageNamesInCollection(collectionId)
-                .flatMapLatest { list -> flowOf(list.toSet()) }
+                .map { it.toSet() }
+                .distinctUntilChanged()
         }
     }
+
+    private val profilesByPackageFlow = profileRepository.observeAllProfiles()
+        .map { profiles -> profiles.associateBy { it.packageName } }
+        .distinctUntilChanged()
 
     private data class FilterParams(
         val query: String,
@@ -114,13 +126,12 @@ class LibraryViewModel @Inject constructor(
         gameRepository.observeRecentlyPlayedGames(3),
         gameRepository.observeAllGames(),
         collectionRepository.observeCollections(),
-        profileRepository.observeAllProfiles(),
+        profilesByPackageFlow,
         filterParamsFlow,
         preferencesManager.gridColumns,
         preferencesManager.cardLayoutStyle,
         preferencesManager.defaultLaunchProfile,
-        isSyncing,
-        permissionTick
+        permissionSnapshot
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val visibleGames = values[0] as List<Game>
@@ -131,12 +142,12 @@ class LibraryViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val collections = values[3] as List<GameCollection>
         @Suppress("UNCHECKED_CAST")
-        val profiles = values[4] as List<GameProfile>
+        val profilesByPkg = values[4] as Map<String, GameProfile>
         val filters = values[5] as FilterParams
         val gridCols = values[6] as Int
         val layoutStyle = values[7] as CardLayoutStyle
         val defaultProf = values[8] as DefaultLaunchProfile
-        val syncing = values[9] as Boolean
+        val permissions = values[9] as PermissionSnapshot
 
         val filtered = filterAndSortGames(
             games = visibleGames,
@@ -151,7 +162,7 @@ class LibraryViewModel @Inject constructor(
             recentlyPlayed = recentGames,
             allInstalledApps = allApps,
             collections = collections,
-            profilesByPackage = profiles.associateBy { it.packageName },
+            profilesByPackage = profilesByPkg,
             defaultProfile = defaultProf,
             searchQuery = filters.query,
             favoritesOnly = filters.favoritesOnly,
@@ -159,11 +170,10 @@ class LibraryViewModel @Inject constructor(
             sortOrder = filters.sortOrder,
             gridColumns = gridCols,
             cardLayoutStyle = layoutStyle,
-            hasUsageStatsPermission = playtimeRepository.hasUsageStatsPermission(),
-            hasDndPermission = systemSettingsController.hasDndPermission(),
-            hasWriteSettingsPermission = systemSettingsController.hasWriteSettingsPermission(),
-            maxMediaVolume = systemSettingsController.getMaxMediaVolume(),
-            isSyncing = syncing
+            hasUsageStatsPermission = permissions.hasUsageStatsPermission,
+            hasDndPermission = permissions.hasDndPermission,
+            hasWriteSettingsPermission = permissions.hasWriteSettingsPermission,
+            maxMediaVolume = permissions.maxMediaVolume
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -175,18 +185,22 @@ class LibraryViewModel @Inject constructor(
         refreshLibrary()
     }
 
+    private fun readPermissions(): PermissionSnapshot = PermissionSnapshot(
+        hasUsageStatsPermission = playtimeRepository.hasUsageStatsPermission(),
+        hasDndPermission = systemSettingsController.hasDndPermission(),
+        hasWriteSettingsPermission = systemSettingsController.hasWriteSettingsPermission(),
+        maxMediaVolume = systemSettingsController.getMaxMediaVolume()
+    )
+
     fun refreshLibrary() {
-        permissionTick.value += 1
+        permissionSnapshot.value = readPermissions()
         viewModelScope.launch {
-            isSyncing.value = true
-            try {
-                gameDiscoveryManager.syncInstalledApps()
+            gameDiscoveryManager.syncInstalledApps()
+            if (permissionSnapshot.value.hasUsageStatsPermission) {
                 val visiblePackages = gameRepository.observeVisibleGames().first()
                     .map { it.packageName }
                     .toSet()
-                playtimeRepository.syncAndGetPlaytimeSummary(visiblePackages)
-            } finally {
-                isSyncing.value = false
+                playtimeRepository.syncLibraryPlaytime(visiblePackages)
             }
         }
     }

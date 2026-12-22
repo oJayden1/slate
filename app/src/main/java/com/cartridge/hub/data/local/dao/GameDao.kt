@@ -1,10 +1,11 @@
 package com.cartridge.hub.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
 import com.cartridge.hub.data.local.entity.GameEntity
+import com.cartridge.hub.domain.model.PlaytimeStatsUpdate
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -44,10 +45,10 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE packageName = :packageName")
     suspend fun getGame(packageName: String): GameEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertGames(games: List<GameEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertGame(game: GameEntity)
 
     @Query("DELETE FROM games WHERE packageName = :packageName")
@@ -76,4 +77,15 @@ interface GameDao {
         """
     )
     suspend fun updatePlaytimeStats(packageName: String, totalPlaytimeMs: Long, lastPlayedAt: Long?)
+
+    @Transaction
+    suspend fun updatePlaytimeStatsBatch(updates: List<PlaytimeStatsUpdate>) {
+        for (update in updates) {
+            updatePlaytimeStats(
+                packageName = update.packageName,
+                totalPlaytimeMs = update.totalPlaytimeMs,
+                lastPlayedAt = update.lastPlayedAt
+            )
+        }
+    }
 }

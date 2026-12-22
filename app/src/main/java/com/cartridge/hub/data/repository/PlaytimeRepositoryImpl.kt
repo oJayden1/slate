@@ -6,11 +6,13 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Process
 import com.cartridge.hub.domain.model.DailyPlaytime
+import com.cartridge.hub.domain.model.PlaytimeStatsUpdate
 import com.cartridge.hub.domain.model.PlaytimeSummary
 import com.cartridge.hub.domain.repository.GameRepository
 import com.cartridge.hub.domain.repository.PlaytimeRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -40,6 +42,20 @@ class PlaytimeRepositoryImpl @Inject constructor(
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
+    override suspend fun syncLibraryPlaytime(trackedPackages: Set<String>) = withContext(Dispatchers.IO) {
+        if (trackedPackages.isEmpty() || !hasUsageStatsPermission()) return@withContext
+        val usm = usageStatsManager ?: return@withContext
+        val now = System.currentTimeMillis()
+        val ninetyDaysAgo = now - TimeUnit.DAYS.toMillis(90)
+        val aggregated = usm.queryAndAggregateUsageStats(ninetyDaysAgo, now)
+        val aggregatedPairs = trackedPackages.mapNotNull { pkg ->
+            val stats = aggregated[pkg] ?: return@mapNotNull null
+            pkg to (stats.totalTimeInForeground to stats.lastTimeUsed.takeIf { it > 0L })
+        }.toMap()
+
+        persistChangedPlaytimeStats(aggregatedPairs)
+    }
+
     override suspend fun syncAndGetPlaytimeSummary(
         trackedPackages: Set<String>
     ): PlaytimeSummary = withContext(Dispatchers.IO) {
@@ -55,6 +71,7 @@ class PlaytimeRepositoryImpl @Inject constructor(
         val aggregated = usm.queryAndAggregateUsageStats(ninetyDaysAgo, now)
         val perGamePlaytime = mutableMapOf<String, Long>()
         val perGameLastPlayed = mutableMapOf<String, Long>()
+        val aggregatedPairs = mutableMapOf<String, Pair<Long, Long?>>()
 
         for (pkg in trackedPackages) {
             val stats = aggregated[pkg]
@@ -65,9 +82,11 @@ class PlaytimeRepositoryImpl @Inject constructor(
                 if (lastUsed != null) {
                     perGameLastPlayed[pkg] = lastUsed
                 }
-                gameRepository.updatePlaytimeStats(pkg, totalMs, lastUsed)
+                aggregatedPairs[pkg] = totalMs to lastUsed
             }
         }
+
+        persistChangedPlaytimeStats(aggregatedPairs)
 
         // 2. Compute 7-day daily history using UsageEvents for accuracy across day boundaries
         val zoneId = ZoneId.systemDefault()
@@ -148,5 +167,42 @@ class PlaytimeRepositoryImpl @Inject constructor(
             cursor = segmentEnd
         }
         return totalAdded
+    }
+
+    private suspend fun persistChangedPlaytimeStats(
+        aggregatedByPackage: Map<String, Pair<Long, Long?>>
+    ) {
+        if (aggregatedByPackage.isEmpty()) return
+        val existingByPackage = gameRepository.observeVisibleGames()
+            .first()
+            .associateBy { it.packageName }
+        val updates = computeChangedPlaytimeUpdates(
+            existingByPackage = existingByPackage,
+            aggregatedByPackage = aggregatedByPackage
+        )
+        if (updates.isNotEmpty()) {
+            gameRepository.updatePlaytimeStatsBatch(updates)
+        }
+    }
+
+    companion object {
+        internal fun computeChangedPlaytimeUpdates(
+            existingByPackage: Map<String, com.cartridge.hub.domain.model.Game>,
+            aggregatedByPackage: Map<String, Pair<Long, Long?>>
+        ): List<PlaytimeStatsUpdate> {
+            val updates = mutableListOf<PlaytimeStatsUpdate>()
+            for ((pkg, stats) in aggregatedByPackage) {
+                val (totalMs, lastUsed) = stats
+                val existing = existingByPackage[pkg]
+                if (existing == null || existing.totalPlaytimeMs != totalMs || existing.lastPlayedAt != lastUsed) {
+                    updates += PlaytimeStatsUpdate(
+                        packageName = pkg,
+                        totalPlaytimeMs = totalMs,
+                        lastPlayedAt = lastUsed
+                    )
+                }
+            }
+            return updates
+        }
     }
 }

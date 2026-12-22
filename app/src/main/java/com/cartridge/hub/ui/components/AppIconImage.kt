@@ -1,7 +1,7 @@
 package com.cartridge.hub.ui.components
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,16 +27,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-
-private object BitmapCache {
-    private val cache = object : LruCache<String, ImageBitmap>(64) {}
-
-    fun get(key: String): ImageBitmap? = cache.get(key)
-
-    fun put(key: String, bitmap: ImageBitmap) {
-        cache.put(key, bitmap)
-    }
-}
+import java.util.Locale
 
 @Composable
 fun AppIconImage(
@@ -49,31 +39,27 @@ fun AppIconImage(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     maxDecodePx: Int = 384
 ) {
-    val cacheKey = remember(iconPath, maxDecodePx) {
-        iconPath?.let { path ->
-            val file = File(path)
-            if (file.exists()) "$path:${file.lastModified()}:$maxDecodePx" else null
-        }
+    val cacheKey = iconPath?.let { path ->
+        val revision = AppBitmapCache.revisionFor(path)
+        AppBitmapCache.buildKey(path, maxDecodePx, revision)
     }
 
-    val bitmap by produceState<ImageBitmap?>(
-        initialValue = cacheKey?.let { BitmapCache.get(it) },
-        key1 = cacheKey
-    ) {
-        if (cacheKey == null || iconPath == null) {
-            value = null
-            return@produceState
-        }
-        val cached = BitmapCache.get(cacheKey)
-        if (cached != null) {
-            value = cached
-            return@produceState
-        }
-        value = withContext(Dispatchers.IO) {
-            decodeSampledBitmap(iconPath, maxDecodePx)?.also {
-                BitmapCache.put(cacheKey, it)
+    val cachedBitmap = cacheKey?.let { AppBitmapCache.get(it) }
+
+    val loadedBitmap = if (cachedBitmap != null || cacheKey == null || iconPath == null) {
+        cachedBitmap
+    } else {
+        val decoded by produceState<ImageBitmap?>(
+            initialValue = null,
+            key1 = cacheKey
+        ) {
+            value = withContext(Dispatchers.IO) {
+                decodeSampledBitmap(iconPath, maxDecodePx)?.also {
+                    AppBitmapCache.put(cacheKey, it)
+                }
             }
         }
+        decoded
     }
 
     Box(
@@ -82,10 +68,9 @@ fun AppIconImage(
             .background(containerColor),
         contentAlignment = Alignment.Center
     ) {
-        val loaded = bitmap
-        if (loaded != null) {
+        if (loadedBitmap != null) {
             Image(
-                bitmap = loaded,
+                bitmap = loadedBitmap,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize()
@@ -120,6 +105,11 @@ private fun decodeSampledBitmap(path: String, maxPx: Int): ImageBitmap? {
         sampleSize *= 2
     }
 
-    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    val lowerPath = path.lowercase(Locale.ROOT)
+    val isOpaqueJpeg = lowerPath.endsWith(".jpg") || lowerPath.endsWith(".jpeg")
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = if (isOpaqueJpeg) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
+    }
     return BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
 }

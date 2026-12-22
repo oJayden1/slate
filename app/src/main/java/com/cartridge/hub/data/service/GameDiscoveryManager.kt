@@ -3,6 +3,7 @@ package com.cartridge.hub.data.service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -11,6 +12,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import com.cartridge.hub.domain.model.Game
 import com.cartridge.hub.domain.repository.GameRepository
+import com.cartridge.hub.ui.components.AppBitmapCache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -33,8 +35,18 @@ class GameDiscoveryManager @Inject constructor(
         File(context.filesDir, "icons").apply { mkdirs() }
     }
 
-    suspend fun syncInstalledApps() = withContext(Dispatchers.IO) {
+    @Volatile
+    private var lastSyncMs: Long = NO_SYNC_YET
+
+    private val monotonicMs: () -> Long = { System.nanoTime() / 1_000_000L }
+
+    suspend fun syncInstalledApps(force: Boolean = false) = withContext(Dispatchers.IO) {
         syncMutex.withLock {
+            val nowMs = monotonicMs()
+            if (!shouldRunSync(lastSyncMs = lastSyncMs, nowMs = nowMs, cooldownMs = SYNC_COOLDOWN_MS, force = force)) {
+                return@withLock
+            }
+
             val pm = context.packageManager
             val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_LAUNCHER)
@@ -63,14 +75,22 @@ class GameDiscoveryManager @Inject constructor(
                 if (!installedPackages.add(packageName)) continue
 
                 val appInfo = activityInfo.applicationInfo
+                val existing = existingGames[packageName]
                 val title = resolveInfo.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() }
                     ?: packageName
                 val isDetectedGame = isGameApplication(appInfo)
-                val installedAt = getFirstInstallTime(pm, packageName)
-                val iconPath = cacheAppIcon(pm, packageName, resolveInfo.loadIcon(pm))
+                val packageInfo = getPackageInfoOrNull(pm, packageName)
+                val installedAt = packageInfo?.firstInstallTime ?: 0L
+                val lastUpdateTime = packageInfo?.lastUpdateTime ?: 0L
 
-                val existing = existingGames[packageName]
-                upserts += if (existing != null) {
+                val iconFile = File(iconsDir, "$packageName.png")
+                val iconPath = if (isIconCacheFresh(iconFile, lastUpdateTime)) {
+                    iconFile.absolutePath
+                } else {
+                    cacheAppIcon(packageName, resolveInfo.loadIcon(pm))
+                }
+
+                val updated = if (existing != null) {
                     existing.copy(
                         title = title,
                         iconPath = iconPath ?: existing.iconPath,
@@ -86,6 +106,10 @@ class GameDiscoveryManager @Inject constructor(
                         installedAt = installedAt
                     )
                 }
+
+                if (existing == null || updated != existing) {
+                    upserts += updated
+                }
             }
 
             if (upserts.isNotEmpty()) {
@@ -100,6 +124,8 @@ class GameDiscoveryManager @Inject constructor(
                     coverArtManager.deleteCoverFile(pkg)
                 }
             }
+
+            lastSyncMs = monotonicMs()
         }
     }
 
@@ -128,8 +154,8 @@ class GameDiscoveryManager @Inject constructor(
             } catch (_: PackageManager.NameNotFoundException) {
                 pm.getApplicationIcon(appInfo)
             }
-            val iconPath = cacheAppIcon(pm, packageName, iconDrawable)
-            val installedAt = getFirstInstallTime(pm, packageName)
+            val iconPath = cacheAppIcon(packageName, iconDrawable)
+            val installedAt = getPackageInfoOrNull(pm, packageName)?.firstInstallTime ?: 0L
 
             val existing = gameRepository.getGame(packageName)
             val updated = if (existing != null) {
@@ -148,7 +174,9 @@ class GameDiscoveryManager @Inject constructor(
                     installedAt = installedAt
                 )
             }
-            gameRepository.upsertGame(updated)
+            if (existing == null || updated != existing) {
+                gameRepository.upsertGame(updated)
+            }
         }
     }
 
@@ -168,22 +196,20 @@ class GameDiscoveryManager @Inject constructor(
         return (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
     }
 
-    private fun getFirstInstallTime(pm: PackageManager, packageName: String): Long {
+    private fun getPackageInfoOrNull(pm: PackageManager, packageName: String): PackageInfo? {
         return try {
-            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
             } else {
                 @Suppress("DEPRECATION")
                 pm.getPackageInfo(packageName, 0)
             }
-            info.firstInstallTime
         } catch (_: PackageManager.NameNotFoundException) {
-            0L
+            null
         }
     }
 
     private fun cacheAppIcon(
-        pm: PackageManager,
         packageName: String,
         drawable: Drawable?
     ): String? {
@@ -194,6 +220,7 @@ class GameDiscoveryManager @Inject constructor(
             FileOutputStream(iconFile).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 90, out)
             }
+            AppBitmapCache.invalidatePath(iconFile.absolutePath)
             iconFile.absolutePath
         } catch (_: Exception) {
             if (iconFile.exists()) iconFile.absolutePath else null
@@ -205,6 +232,7 @@ class GameDiscoveryManager @Inject constructor(
         if (iconFile.exists()) {
             iconFile.delete()
         }
+        AppBitmapCache.invalidatePath(iconFile.absolutePath)
     }
 
     private fun drawableToBitmap(drawable: Drawable, maxSizePx: Int): Bitmap {
@@ -222,5 +250,25 @@ class GameDiscoveryManager @Inject constructor(
         drawable.setBounds(0, 0, canvas.width, canvas.height)
         drawable.draw(canvas)
         return bitmap
+    }
+
+    companion object {
+        internal const val SYNC_COOLDOWN_MS = 15_000L
+        internal const val NO_SYNC_YET = Long.MIN_VALUE
+
+        internal fun shouldRunSync(
+            lastSyncMs: Long,
+            nowMs: Long,
+            cooldownMs: Long = SYNC_COOLDOWN_MS,
+            force: Boolean = false
+        ): Boolean {
+            if (force || lastSyncMs == NO_SYNC_YET) return true
+            return (nowMs - lastSyncMs) >= cooldownMs
+        }
+
+        internal fun isIconCacheFresh(iconFile: File, lastUpdateTime: Long): Boolean {
+            if (!iconFile.exists() || iconFile.length() <= 0L) return false
+            return lastUpdateTime <= 0L || iconFile.lastModified() >= lastUpdateTime
+        }
     }
 }

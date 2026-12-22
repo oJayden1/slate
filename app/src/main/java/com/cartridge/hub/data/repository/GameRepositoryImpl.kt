@@ -4,8 +4,10 @@ import com.cartridge.hub.data.local.dao.GameDao
 import com.cartridge.hub.data.local.entity.toDomain
 import com.cartridge.hub.data.local.entity.toEntity
 import com.cartridge.hub.domain.model.Game
+import com.cartridge.hub.domain.model.PlaytimeStatsUpdate
 import com.cartridge.hub.domain.repository.GameRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,13 +18,19 @@ class GameRepositoryImpl @Inject constructor(
 ) : GameRepository {
 
     override fun observeVisibleGames(): Flow<List<Game>> =
-        gameDao.observeVisibleGames().map { entities -> entities.map { it.toDomain() } }
+        gameDao.observeVisibleGames()
+            .map { entities -> entities.map { it.toDomain() } }
+            .distinctUntilChanged()
 
     override fun observeAllGames(): Flow<List<Game>> =
-        gameDao.observeAllGames().map { entities -> entities.map { it.toDomain() } }
+        gameDao.observeAllGames()
+            .map { entities -> entities.map { it.toDomain() } }
+            .distinctUntilChanged()
 
     override fun observeRecentlyPlayedGames(limit: Int): Flow<List<Game>> =
-        gameDao.observeRecentlyPlayedGames(limit).map { entities -> entities.map { it.toDomain() } }
+        gameDao.observeRecentlyPlayedGames(limit)
+            .map { entities -> entities.map { it.toDomain() } }
+            .distinctUntilChanged()
 
     override suspend fun getTopWidgetGames(limit: Int): List<Game> =
         gameDao.getTopWidgetGames(limit).map { it.toDomain() }
@@ -31,7 +39,9 @@ class GameRepositoryImpl @Inject constructor(
         gameDao.getGame(packageName)?.toDomain()
 
     override suspend fun upsertGames(games: List<Game>) {
-        gameDao.upsertGames(games.map { it.toEntity() })
+        if (games.isNotEmpty()) {
+            gameDao.upsertGames(games.map { it.toEntity() })
+        }
     }
 
     override suspend fun upsertGame(game: Game) {
@@ -68,5 +78,11 @@ class GameRepositoryImpl @Inject constructor(
         lastPlayedAt: Long?
     ) {
         gameDao.updatePlaytimeStats(packageName, totalPlaytimeMs, lastPlayedAt)
+    }
+
+    override suspend fun updatePlaytimeStatsBatch(updates: List<PlaytimeStatsUpdate>) {
+        if (updates.isNotEmpty()) {
+            gameDao.updatePlaytimeStatsBatch(updates)
+        }
     }
 }

@@ -154,7 +154,8 @@ fun GameDetailSheet(
                     iconPath = game.customCoverPath ?: game.iconPath,
                     contentDescription = game.displayTitle,
                     modifier = Modifier.size(64.dp),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    maxDecodePx = 192
                 )
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {

@@ -303,6 +303,7 @@ class ProfileOrchestratorTest {
         override suspend fun updateCustomTitle(packageName: String, customTitle: String?) {}
         override suspend fun updateCustomCoverPath(packageName: String, customCoverPath: String?) {}
         override suspend fun updatePlaytimeStats(packageName: String, totalPlaytimeMs: Long, lastPlayedAt: Long?) {}
+        override suspend fun updatePlaytimeStatsBatch(updates: List<com.cartridge.hub.domain.model.PlaytimeStatsUpdate>) {}
     }
 
     private class FakeDefaultProfileStore : DefaultProfileStore {

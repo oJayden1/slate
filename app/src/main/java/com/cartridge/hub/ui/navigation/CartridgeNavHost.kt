@@ -1,8 +1,8 @@
 package com.cartridge.hub.ui.navigation
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,6 +65,7 @@ import com.cartridge.hub.ui.settings.SettingsScreen
 import com.cartridge.hub.ui.stats.StatsScreen
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 enum class CartridgeTab(
@@ -81,53 +82,59 @@ enum class CartridgeTab(
 class FloatingBarScrollState(
     private val scope: CoroutineScope
 ) {
-    private val offsetAnimatable = Animatable(0f)
+    private var offsetPx by mutableFloatStateOf(0f)
+    private var animationJob: Job? = null
 
     var maxOffsetPx by mutableFloatStateOf(300f)
         internal set
 
     // Only read in graphicsLayer (draw/layout phase), never in composition
     val currentOffsetPx: Float
-        get() = offsetAnimatable.value
+        get() = offsetPx
 
     val isHidden: Boolean by derivedStateOf {
-        maxOffsetPx > 0f && offsetAnimatable.value >= maxOffsetPx * 0.9f
+        maxOffsetPx > 0f && offsetPx >= maxOffsetPx * 0.9f
+    }
+
+    val isCompletelyOffScreen: Boolean by derivedStateOf {
+        maxOffsetPx > 0f && offsetPx >= (maxOffsetPx - 1f)
     }
 
     val nestedScrollConnection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             val delta = available.y
             if (delta != 0f) {
-                val next = (offsetAnimatable.value - delta).coerceIn(0f, maxOffsetPx)
-                scope.launch {
-                    offsetAnimatable.snapTo(next)
-                }
+                animationJob?.cancel()
+                animationJob = null
+                offsetPx = (offsetPx - delta).coerceIn(0f, maxOffsetPx)
             }
             return Offset.Zero
         }
 
         override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-            val target = if (offsetAnimatable.value >= maxOffsetPx * 0.45f) maxOffsetPx else 0f
-            offsetAnimatable.animateTo(
-                targetValue = target,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
+            val target = if (offsetPx >= maxOffsetPx * 0.45f) maxOffsetPx else 0f
+            animateTo(target)
             return Velocity.Zero
         }
     }
 
     fun show() {
-        scope.launch {
-            offsetAnimatable.animateTo(
-                targetValue = 0f,
+        animateTo(0f)
+    }
+
+    private fun animateTo(target: Float) {
+        animationJob?.cancel()
+        animationJob = scope.launch {
+            animate(
+                initialValue = offsetPx,
+                targetValue = target,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow
                 )
-            )
+            ) { value, _ ->
+                offsetPx = value
+            }
         }
     }
 }
@@ -170,7 +177,7 @@ fun CartridgeApp() {
                 FloatingBottomBar(
                     currentDestinationRoute = currentDestination,
                     hazeState = hazeState,
-                    isFocusable = !floatingBarState.isHidden,
+                    floatingBarState = floatingBarState,
                     onSelectTab = { tab ->
                         floatingBarState.show()
                         navController.navigate(tab.route) {
@@ -199,20 +206,26 @@ fun CartridgeApp() {
     }
 }
 
+private val PillShape = RoundedCornerShape(32.dp)
+private val TabItemShape = RoundedCornerShape(24.dp)
+
 @Composable
 private fun FloatingBottomBar(
     currentDestinationRoute: androidx.navigation.NavDestination?,
     hazeState: HazeState,
-    isFocusable: Boolean,
+    floatingBarState: FloatingBarScrollState,
     onSelectTab: (CartridgeTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val pillShape = RoundedCornerShape(32.dp)
     Surface(
         modifier = modifier
-            .focusProperties { canFocus = isFocusable }
-            .frostedGlass(hazeState = hazeState, shape = pillShape),
-        shape = pillShape,
+            .focusProperties { canFocus = !floatingBarState.isHidden }
+            .frostedGlass(
+                hazeState = hazeState,
+                shape = PillShape,
+                enabled = !floatingBarState.isCompletelyOffScreen
+            ),
+        shape = PillShape,
         color = Color.Transparent,
         shadowElevation = 12.dp
     ) {
@@ -223,7 +236,6 @@ private fun FloatingBottomBar(
         ) {
             CartridgeTab.entries.forEach { tab ->
                 val selected = currentDestinationRoute?.hierarchy?.any { it.route == tab.route } == true
-                val itemShape = RoundedCornerShape(24.dp)
 
                 val containerColor by animateColorAsState(
                     targetValue = if (selected) {
@@ -244,9 +256,9 @@ private fun FloatingBottomBar(
 
                 Row(
                     modifier = Modifier
-                        .focusProperties { canFocus = isFocusable }
-                        .gamepadFocusRing(itemShape)
-                        .clip(itemShape)
+                        .focusProperties { canFocus = !floatingBarState.isHidden }
+                        .gamepadFocusRing(TabItemShape)
+                        .clip(TabItemShape)
                         .background(containerColor)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },

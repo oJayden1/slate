@@ -96,18 +96,27 @@ fun FrostedBottomSheet(
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer { translationY = dragOffsetPx.value }
-                    .frostedGlass(hazeState = hazeState, shape = SheetShape)
                     .focusGroup()
                     .pointerInput(Unit) {
                         // Consume pointer events so taps inside the sheet don't hit the scrim
                     }
-                    .navigationBarsPadding()
-                    .imePadding()
             ) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .frostedGlass(hazeState = hazeState, shape = SheetShape)
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(SheetShape)
+                        .navigationBarsPadding()
+                        .imePadding()
+                ) {
                 // Drag handle area supporting drag-down-to-dismiss
                 Box(
                     modifier = Modifier
@@ -155,6 +164,7 @@ fun FrostedBottomSheet(
                 }
 
                 content()
+                }
             }
         }
     }
